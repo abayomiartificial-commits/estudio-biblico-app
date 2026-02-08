@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Settings, Moon, Sun, Type, Trash2, Info } from 'lucide-react';
+import { Sun, Type, Trash2, Info } from 'lucide-react';
 
 export function SettingsPage() {
     const [fontSize, setFontSize] = useState(() => localStorage.getItem('bible-font-size') || 'text-xl');
@@ -38,8 +38,8 @@ export function SettingsPage() {
                                 key={size}
                                 onClick={() => setFontSize(size)}
                                 className={`flex-1 py-3 rounded-2xl border transition-all ${fontSize === size
-                                        ? 'bg-brand-sepia text-brand-cream border-brand-sepia'
-                                        : 'bg-white border-brand-gold/20 text-brand-sepia/50 hover:border-brand-gold'
+                                    ? 'bg-brand-sepia text-brand-cream border-brand-sepia'
+                                    : 'bg-white border-brand-gold/20 text-brand-sepia/50 hover:border-brand-gold'
                                     }`}
                             >
                                 <span className={size}>A</span>

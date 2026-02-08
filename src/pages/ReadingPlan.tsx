@@ -23,7 +23,6 @@ interface ReadingPlanPageProps {
 }
 
 export function ReadingPlanPage({ onNavigateToBible }: ReadingPlanPageProps) {
-    const [plans, setPlans] = useState<ReadingPlan[]>([]);
     const [selectedPlan, setSelectedPlan] = useState<ReadingPlan | null>(null);
     const [dailyReadings, setDailyReadings] = useState<DailyReading[]>([]);
     const [loading, setLoading] = useState(true);
@@ -43,7 +42,6 @@ export function ReadingPlanPage({ onNavigateToBible }: ReadingPlanPageProps) {
         setLoading(true);
         const { data } = await supabase.from('reading_plans').select('*');
         if (data && data.length > 0) {
-            setPlans(data);
             setSelectedPlan(data[0]);
         }
         setLoading(false);
