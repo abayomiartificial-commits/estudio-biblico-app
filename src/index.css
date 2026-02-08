@@ -1,0 +1,21 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Playfair Display", serif;
+  --font-sans: "Inter", sans-serif;
+  
+  --color-brand-beige: #f5f5dc;
+  --color-brand-cream: #fffdd0;
+  --color-brand-gold: #d4af37;
+  --color-brand-sepia: #704214;
+}
+
+:root {
+  background-color: var(--color-brand-cream);
+  color: var(--color-brand-sepia);
+  font-family: var(--font-sans);
+}
+
+h1, h2, h3, .serif {
+  font-family: var(--font-serif);
+}

@@ -1,0 +1,23 @@
+{
+  "name": "Estudio Bíblico Reina Valera 1960",
+  "short_name": "Biblia RV1960",
+  "description": "Aplicación de estudio bíblico con devocionales y planes de lectura.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FCF9F1",
+  "theme_color": "#4A3728",
+  "icons": [
+    {
+      "src": "/vite.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/vite.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
