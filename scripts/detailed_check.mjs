@@ -54,17 +54,54 @@ async function run() {
         let cVerseNum = 0;
         let cVerseText = '';
 
+        function isNote(vNum, text) {
+            if (!text) return true;
+            const trimmed = text.trim();
+            // Pattern for footnote markers: lowercase letter (except y, o, e) followed by space
+            if (trimmed.match(/^[a-np-rt-v-xz]\s/)) return true;
+            if (trimmed.startsWith('GEE') || trimmed.startsWith('HEB') || trimmed.startsWith('TJS')) return true;
+            const nonBiblical = ['Abr.', 'Moisé', 'Moisés', 'DyC', 'Ne.', 'Alma', 'Moro.', 'Éter', 'Mos.'];
+            if (nonBiblical.some(book => trimmed.startsWith(book))) return true;
+            return false;
+        }
+
+        function cleanVerseText(text) {
+            if (!text) return "";
+            // Remove lowercase footnote markers mid-sentence EXCEPT Spanish conjunctions/prepositions
+            // y, o, e, a are common words. We only remove others like b, c, d, f...
+            let cleaned = text.replace(/\s+[b-df-np-rt-v-xz]\s+/g, ' ');
+
+            const studyPatterns = [
+                /GEE\s+[^;.]+?([;. ]|$)/g,
+                /Abr\.\s+\d+:\d+([-–]\d+)?/g,
+                /Moisé(s)?\s+\d+:\d+([-–]\d+)?/g,
+                /DyC\s+\d+:\d+([-–]\d+)?/g,
+                /\d+\s+Ne\.\s+\d+:\d+([-–]\d+)?/g,
+                /Alma\s+\d+:\d+([-–]\d+)?/g,
+                /Moro\.\s+\d+:\d+([-–]\d+)?/g,
+                /Éter\s+\d+:\d+([-–]\d+)?/g,
+                /Mos\.\s+\d+:\d+([-–]\d+)?/g,
+                /HEB\s+[^;.]+?([;. ]|$)/g,
+                /TJS\s+[^;.]+?([;. ]|$)/g,
+                /\s+\d+:\d+([-–]\d+)?/g
+            ];
+            studyPatterns.forEach(p => cleaned = cleaned.replace(p, ' '));
+            return cleaned.replace(/\s+/g, ' ').replace(/[;:,]\s*$/g, '').trim();
+        }
+
         async function flush() {
             if (cVerseNum > 0 && currentChapterId && cVerseText.trim().length > 0) {
-                let cleanText = cVerseText.trim().replace(/-\s+/g, '').replace(/\s+/g, ' ').replace(/\b[b-z]\s+/g, '').replace(/\w\s+GEE.*/g, '').trim();
-                if (cleanText.length > 1) {
-                    verseBatch.push({ chapter_id: currentChapterId, verse_number: cVerseNum, verse_text: cleanText });
-                    if (verseBatch.length >= BATCH_SIZE) {
-                        if (await upsertBatch('bible_verses', verseBatch)) {
-                            totalAdded += verseBatch.length;
-                            if (totalAdded % 1000 === 0) console.log(`Processed ${totalAdded} verses...`);
+                if (!isNote(cVerseNum, cVerseText)) {
+                    let cleanText = cleanVerseText(cVerseText);
+                    if (cleanText.length > 3) {
+                        verseBatch.push({ chapter_id: currentChapterId, verse_number: cVerseNum, verse_text: cleanText });
+                        if (verseBatch.length >= BATCH_SIZE) {
+                            if (await upsertBatch('bible_verses', verseBatch)) {
+                                totalAdded += verseBatch.length;
+                                if (totalAdded % 1000 === 0) console.log(`Processed ${totalAdded} verses...`);
+                            }
+                            verseBatch = [];
                         }
-                        verseBatch = [];
                     }
                 }
             }
@@ -75,6 +112,7 @@ async function run() {
         const TOKEN_REGEX = /(\[[\s\S]+?\]|(?:CAPITU?LO|CAP\u00CDTULO|SALMO)\s+\d+)/gi;
 
         for (const page of data.pages) {
+            let inPageNotes = false;
             const parts = page.content.split(TOKEN_REGEX);
             for (let part of parts) {
                 if (!part.trim()) continue;
@@ -121,22 +159,42 @@ async function run() {
                 for (let line of lines) {
                     let trimmed = line.trim();
                     if (!trimmed) continue;
+
                     const verseMatch = trimmed.match(/^(\d+)\s+(.+)/);
                     if (verseMatch) {
                         const vNum = parseInt(verseMatch[1]);
-                        const isFootnote = (line.startsWith(' ') && vNum < 50 && cVerseNum > vNum);
-                        if (!isFootnote) {
+
+                        // Detect footnotes section on the page
+                        if (cVerseNum > 0 && vNum <= cVerseNum && line.startsWith(' ')) {
+                            inPageNotes = true;
+                        }
+
+                        if (!inPageNotes) {
                             await flush();
-                            cVerseNum = vNum; cVerseText = verseMatch[2]; waitingForVerse1 = false;
+                            cVerseNum = vNum;
+                            cVerseText = verseMatch[2];
+                            waitingForVerse1 = false;
                             continue;
-                        } else continue;
+                        }
                     }
+
+                    if (inPageNotes) continue;
+
                     if (trimmed.match(/^\d+\s+[A-ZÁ\u00CDÉÓÚÑ123 ]+\s+\d+:/) || trimmed.match(/^\d+$/) || trimmed.match(/^\d+\s+\d+\s+[a-z]/) || trimmed.match(/^\d+\s+[a-z]/)) continue;
+
                     if (waitingForVerse1 && !cVerseNum) {
                         if (trimmed.includes('—') || trimmed.length < 5 || (trimmed.toUpperCase() === trimmed && trimmed.length > 8 && !trimmed.includes(' '))) continue;
                         cVerseNum = 1; cVerseText = trimmed; waitingForVerse1 = false; continue;
                     }
-                    if (cVerseNum > 0) cVerseText += ' ' + trimmed;
+
+                    if (cVerseNum > 0) {
+                        // Also detect footnotes without verse numbers at start (GEE, HEB etc)
+                        if (line.startsWith(' ') && (trimmed.startsWith('GEE') || trimmed.startsWith('HEB') || trimmed.startsWith('TJS'))) {
+                            inPageNotes = true;
+                            continue;
+                        }
+                        cVerseText += ' ' + trimmed;
+                    }
                 }
             }
         }
